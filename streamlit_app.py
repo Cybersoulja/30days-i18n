@@ -1,17 +1,29 @@
 import glob
 import os
 import re
+import gettext
 
 import pandas as pd
 import streamlit as st
-from streamlit.locale import gettext as _
 from PIL import Image
+
+import language_constants
 
 st.set_page_config(layout="wide")
 
-query_params = st.experimental_get_query_params()
+if "language" not in st.session_state:
+    st.session_state["language"] = "en"
 
 selected_language = st.session_state["language"]
+
+try:
+    localizator = gettext.translation('messages', localedir='locale', languages=[selected_language])
+    localizator.install()
+    _ = localizator.gettext
+except Exception as e:
+    def _(s): return s
+
+query_params = st.experimental_get_query_params()
 
 
 def update_params():
@@ -35,7 +47,10 @@ placeholder.empty()
 # Logo and Navigation
 col1, col2, col3 = st.columns((1, 4, 1))
 with col2:
-    st.image(Image.open("streamlit-logo-secondary-colormark-darktext.png"))
+    if os.path.exists("streamlit-logo-secondary-colormark-darktext.png"):
+        st.image(Image.open("streamlit-logo-secondary-colormark-darktext.png"))
+    else:
+        st.write("Streamlit Logo")
 st.markdown(_("# 30 Days of Streamlit"))
 
 days_list = [f"Day{x}" for x in md_files]
@@ -47,6 +62,9 @@ if query_params:
             st.session_state.day = selected_day
     except KeyError:
         st.session_state.day = days_list[0]
+
+if "day" not in st.session_state:
+    st.session_state.day = days_list[0] if days_list else "Day1"
 
 selected_day = st.selectbox(
     _("Start the Challenge 👇"), days_list, key="day", on_change=update_params,
@@ -66,6 +84,26 @@ with st.expander(_("About the #30DaysOfStreamlit")):
     ))
 
 # Sidebar
+st.sidebar.header(_("Language"))
+def on_language_change():
+    st.session_state["language"] = st.session_state["language_selector"]
+
+languages = list(language_constants.LANGUAGE_FLAG_DICTIONARY.keys())
+try:
+    index = languages.index(st.session_state["language"])
+except ValueError:
+    index = 0
+
+st.sidebar.selectbox(
+    "Select a language",
+    languages,
+    index=index,
+    key="language_selector",
+    on_change=on_language_change,
+    format_func=lambda x: f"{language_constants.LANGUAGE_FLAG_DICTIONARY.get(x, '')} {x}"
+)
+
+
 st.sidebar.header(_("About"))
 st.sidebar.markdown(_(
     "[Streamlit](https://streamlit.io) is a Python library that allows the creation of interactive, data-driven web applications in Python."
